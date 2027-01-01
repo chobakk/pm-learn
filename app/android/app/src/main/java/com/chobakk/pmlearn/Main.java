@@ -86,7 +86,7 @@ public class Main extends FlutterActivity {      // the name and the storage bel
             catching = true;
             Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-                try { p.edit().putString("crash", new JSONObject().put("error", e.getClass().getName()).put("stack", Net.stack(e)).toString()).commit(); } catch (Throwable again) { /* the crash itself matters more */ }
+                try { p.edit().putString("crash", new JSONObject().put("error", e.getClass().getName()).put("stack", Net.stack(e)).put("version", version(x)).toString()).commit(); } catch (Throwable again) { /* the crash itself matters more */ }
                 if (old != null) old.uncaughtException(t, e);
             });
         }

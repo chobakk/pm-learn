@@ -11,8 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 // Not secret: they can only submit reports. For a test: flutter build apk --dart-define=REPORT_URL=... --dart-define=REPORT_APIKEY=...
-const reportUrl = String.fromEnvironment('REPORT_URL', defaultValue: '');
-const reportApiKey = String.fromEnvironment('REPORT_APIKEY', defaultValue: '');
+const reportUrl = String.fromEnvironment('REPORT_URL', defaultValue: 'https://ezlmbhfqbwkiylagylrj.supabase.co/rest/v1/rpc/report');
+const reportApiKey = String.fromEnvironment('REPORT_APIKEY', defaultValue: 'sb_publishable_vIugnWSfIbBjua8WKs13rg_tmnWfXIT');
 const reportApp = 'pmlearn';
 const reportAppKey = 'pmlearn_75c6938dfd865ac41dbe0982';
 
@@ -57,7 +57,7 @@ class Report extends ChangeNotifier {
       }
     } on FormatException { /* nothing saved yet */ }
     live = true;
-    try { final c = jsonDecode(_phone['crash'] ?? ''); _crash(c['error'], c['stack'], 'android'); } catch (_) { /* Java did not crash */ }
+    try { final c = jsonDecode(_phone['crash'] ?? ''); _crash(c['error'], c['stack'], '${c['version'] ?? _phone['version']}', 'android'); } catch (_) { /* Java did not crash */ }
   }
   void _save() { if (live) unawaited(_ch.invokeMethod('keep', jsonEncode(_s))); }
 
@@ -109,11 +109,12 @@ class Report extends ChangeNotifier {
     final type = '${e.runtimeType}';
     var say = type;
     try { final m = '$e'.split('\n').first; say = m.startsWith(type) ? m : '$type: $m'; } catch (_) { /* the type is enough */ }      // the other lines can hold the user's data
-    _crash(say, '${stack ?? ''}');
+    _crash(say, '${stack ?? ''}', '${_phone['version']}');
   }
-  void _crash(String error, String stack, [String? where]) {
+  /// [version] is the one that crashed: an update can come before the next start.
+  void _crash(String error, String stack, String version, [String? where]) {
     if (!live) return;
-    final d = {'error': _cut(clean(error), 300), 'stack': _cut(clean(stack), 8000), 'where': ?where};
+    final d = {'error': _cut(clean(error), 300), 'stack': _cut(clean(stack), 8000), 'version': _cut(version, 40), 'where': ?where};
     if (!(_s['crash'] as List).any((x) => mapEquals(x['data'], d))) _keep('crash', d, 5);      // a page that fails at every frame is one crash
   }
 
@@ -129,6 +130,7 @@ class Report extends ChangeNotifier {
         q.headers..set('apikey', apiKey)..set('Content-Type', 'application/json')..contentLength = body.length;
         q.add(body);
         final a = await q.close();
+        if (a.statusCode == 400) return {'error': 'bad_request'};      // it will never be accepted
         final j = a.statusCode == 200 ? jsonDecode(await utf8.decodeStream(a)) : null;
         return j is Map ? j : null;
       }().timeout(const Duration(seconds: 10));
@@ -136,7 +138,8 @@ class Report extends ChangeNotifier {
   }
 }
 
-String _cut(String s, int n) => s.length <= n ? s : String.fromCharCodes(s.runes.take(n));
+/// The server refuses U+0000 and half an emoji.
+String _cut(String s, int n) => String.fromCharCodes(s.runes.where((r) => r != 0).take(n));
 String _uuid() {
   final r = Random.secure(), b = [for (var i = 0; i < 16; i++) r.nextInt(256)];
   b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;

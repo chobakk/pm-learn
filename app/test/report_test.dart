@@ -20,6 +20,7 @@ void main() {
   late Object Function(Map) answer;
   final got = <Map>[], heads = <HttpHeaders>[];
   String? saved, native;
+  var status = 200;
   List of(String type) => got.where((x) => x['type'] == type).toList();
   Future<void> until(bool Function() ok) async { for (var i = 0; i < 300 && !ok(); i++) { await Future<void>.delayed(const Duration(milliseconds: 10)); } expect(ok(), true); }
   Future<Report> start([String? url]) async {
@@ -31,13 +32,13 @@ void main() {
   setUp(() async {
     Once.gap = 0;
     HttpOverrides.global = null;      // the test binding refuses every request
-    got.clear(); heads.clear(); saved = native = null;
+    got.clear(); heads.clear(); saved = native = null; status = 200;
     answer = (_) => {'ok': true, 'blocked': false, 'update': null, 'announcements': []};
     srv = await HttpServer.bind('127.0.0.1', 0);
     srv.listen((q) async {
       final x = jsonDecode(await utf8.decodeStream(q)) as Map;
       heads.add(q.headers); got.add(x);
-      q.response.write(jsonEncode(answer(x))); await q.response.close();
+      q.response.statusCode = status; q.response.write(jsonEncode(answer(x))); await q.response.close();
     });
     b.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('pm'), (c) async {
       if (c.method == 'keep') { saved = c.arguments; native = null; }
@@ -62,7 +63,7 @@ void main() {
     final r = await start('');
     r.crash(StateError('x'), StackTrace.current); r.show(); r.hide();
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect((reportUrl, r.live, r.blocked, got.length, saved), ('', false, false, 0, null));
+    expect((r.live, r.blocked, got.length, saved), (false, false, 0, null));
   });
 
   test('block: remembered offline, not touched by a refusal, lifted by a good answer, not copied to another phone', () async {
@@ -100,17 +101,23 @@ void main() {
     expect(await r.feedback(' سلام ', ''), false);
     r.crash(const FormatException('bad "secret"', 'the whole input'), StackTrace.fromString('#0  App.load (package:pmlearn/store.dart:45)'));
     r.crash(const FormatException('bad "secret"', 'the whole input'), StackTrace.fromString('#0  App.load (package:pmlearn/store.dart:45)'));
-    native = jsonEncode({'error': 'java.lang.IllegalStateException', 'stack': 'at com.chobakk.pmlearn.Main.a(Main.java:12)'});
+    native = jsonEncode({'error': 'java.lang.IllegalStateException', 'stack': 'at com.chobakk.pmlearn.Main.a(Main.java:12)', 'version': '1.9.0'});
     expect(of('crash'), isEmpty);
     final id = of('feedback').single['id'];
     expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     r.hide(); answer = (x) => x['type'] == 'crash' && x['data']['where'] == null ? {'ok': false, 'error': 'bad_request'} : up(x);
     r = await start(); await until(() => of('crash').length == 2 && (jsonDecode(saved!)['crash'] as List).isEmpty);
     expect(of('feedback').last['id'], id); expect(of('feedback').last['data'], {'text': 'سلام'});
-    expect(of('crash').first['data'], {'error': 'FormatException: bad *', 'stack': '#0  App.load (package:pmlearn/store.dart:45)'});
-    expect(of('crash').last['data'], {'error': 'java.lang.IllegalStateException', 'stack': 'at com.chobakk.pmlearn.Main.a(Main.java:12)', 'where': 'android'});
+    expect(of('crash').first['data'], {'error': 'FormatException: bad *', 'stack': '#0  App.load (package:pmlearn/store.dart:45)', 'version': '2.0.0'});
+    expect(of('crash').last['data'], {'error': 'java.lang.IllegalStateException', 'stack': 'at com.chobakk.pmlearn.Main.a(Main.java:12)', 'version': '1.9.0', 'where': 'android'});
     expect(jsonDecode(saved!)['feedback'], isEmpty);
     expect(await r.feedback('x', 'me@x.com'), true);
+  });
+  test('a feedback that the server answers with 400 is dropped; U+0000 is not sent', () async {
+    final r = await start(); await until(() => got.isNotEmpty);
+    status = 400; expect(await r.feedback('a\u0000b', ''), false);
+    expect(got.last['data'], {'text': 'ab'}); expect(jsonDecode(saved!)['feedback'], isEmpty);
+    status = 500; expect(await r.feedback('c', ''), false); expect(jsonDecode(saved!)['feedback'].length, 1);
   });
   test('the queues keep the newest 20 and 5', () async {
     final r = await start('http://127.0.0.1:1/');
