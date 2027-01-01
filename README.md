@@ -4,7 +4,7 @@ Android app for learning project controls (Persian): lessons, flashcards, quizze
 
 **Install:** open [PM-Learn-2.0.0.apk](https://github.com/chobakk/pm-learn/raw/main/PM-Learn-2.0.0.apk) on the phone and allow installs from the browser when Android asks.
 
-**Update:** in the app, open "درباره" (About) and tap "بررسی نسخه جدید". The app reads `latest.json` in this repository.
+**Update:** every time the app is opened it reads `latest.json` in this repository, downloads a newer version in the background and then asks once to install it. The button "بررسی نسخه جدید" in "درباره" (About) checks by hand.
 
 Works on Android 7 and newer. The app works offline; it uses the internet only to check for updates.
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'learn.dart';
+import 'logic.dart' show fa;
 import 'store.dart';
 import 'test.dart';
 import 'ui.dart';
@@ -13,6 +14,12 @@ Future<void> main() async {
   LicenseRegistry.addLicense(() async* { yield LicenseEntryWithLineBreaks(['Vazirmatn'], await rootBundle.loadString('assets/fonts/FONT-LICENSE.txt')); });
   await app.load();
   runApp(const PmApp());
+  opened();
+}
+
+void opened() {
+  app.look();
+  AppLifecycleListener(onShow: app.look);      // every return to the screen
 }
 
 final _light = theme(Brightness.light), _dark = theme(Brightness.dark);      // one object each: a new one at every save would fade the whole app for 200 ms
@@ -34,13 +41,26 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int tab = 0;
   final seen = {0};      // a tab is built when it is first opened and then keeps its place
-  @override Widget build(BuildContext context) => PopScope(canPop: tab == 0, onPopInvokedWithResult: (did, _) { if (!did) setState(() => tab = 0); }, child: Scaffold(
+  @override void initState() { super.initState(); app.addListener(_calm); }
+  @override void dispose() { app.removeListener(_calm); super.dispose(); }
+  @override void didChangeDependencies() { super.didChangeDependencies(); ModalRoute.isCurrentOf(context); _calm(); }      // also when the page or dialog above closes
+  /// What the app has to say waits for a calm moment: one of the tabs on top, no exam, no drill.
+  void _calm() => WidgetsBinding.instance..ensureVisualUpdate()..addPostFrameCallback((_) async {
+    if (!mounted || tab == 4 || app.examRuns || ModalRoute.of(context)?.isCurrent != true) return;
+    if (app.ask) {
+      app.asked();
+      final x = app.got!;
+      if (await sure(context, 'نسخه ${fa(x['v'])} آماده نصب است', '${x['notes'] ?? ''}'.trim(), 'نصب') && mounted) { go(context, const About()); app.install(); }
+    }
+  });
+  void _tab(int i) { setState(() { tab = i; seen.add(i); }); _calm(); }
+  @override Widget build(BuildContext context) => PopScope(canPop: tab == 0, onPopInvokedWithResult: (did, _) { if (!did) _tab(0); }, child: Scaffold(
     body: AnnotatedRegion(value: tab != 0 && Theme.of(context).brightness == Brightness.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light, child: ListenableBuilder(listenable: app, builder: (_, _) => IndexedStack(index: tab, children: [
       // Home, Cards and Tests are not const: they must be built again when the progress changes
       // ignore: prefer_const_constructors
       for (final (i, w) in [() => Home(), () => const Disciplines(), () => Cards(), () => Tests(), () => const Drills()].indexed) seen.contains(i) ? w() : const SizedBox(),
     ]))),
-    bottomNavigationBar: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.05, child: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() { tab = i; seen.add(i); }), destinations: const [
+    bottomNavigationBar: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.05, child: NavigationBar(selectedIndex: tab, onDestinationSelected: _tab, destinations: const [
       NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'درس‌ها'),
       NavigationDestination(icon: Icon(Icons.account_tree_outlined), selectedIcon: Icon(Icons.account_tree), label: 'دیسیپلین‌ها'),
       NavigationDestination(icon: Icon(Icons.style_outlined), selectedIcon: Icon(Icons.style), label: 'فلش‌کارت'),

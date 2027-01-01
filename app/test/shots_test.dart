@@ -62,7 +62,7 @@ void main() {
       final (e, m) = app.finishExam(); await page(Result(e, m), 'result', [0, 500]);
       await page(Item(app.wbs.rows[1][3]), 'item', [0, 500]);
       await page(const Files(), 'files'); await page(const Settings(), 'settings');
-      app.android = true; app.version = '2.0.0'; app.onUp({'s': 'new', 'v': '2.1.0', 'mb': '14.2 MB', 'notes': 'خط اول\nخط دوم'});
+      app.android = true; app.version = '2.0.0'; app.onUp({'s': 'ready', 'v': '2.1.0', 'mb': '14.2 MB', 'notes': 'خط اول\nخط دوم'});
       await page(const About(), 'about', [0, 500]);
       app.android = false;
     });

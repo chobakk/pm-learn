@@ -207,11 +207,11 @@ class Settings extends StatelessWidget {
 class About extends StatelessWidget {
   const About({super.key});
   @override Widget build(BuildContext context) => ListenableBuilder(listenable: app, builder: (_, _) {
-    final x = app.up, s = x['s'], busy = s == 'dl' || s == 'check', p = ((x['p'] ?? 0) as num).toInt();
+    final x = app.up, s = x['s'], busy = s == 'dl' || s == 'check' || s == 'inst', p = ((x['p'] ?? 0) as num).toInt();
     final say = switch (s) {
       'last' => 'همین نسخه، آخرین نسخه است.', 'none' => 'هنوز نسخه‌ای در GitHub نیست یا مخزن عمومی نشده است.', 'wait' => 'اندروید برای نصب از شما تأیید می‌خواهد.',
-      'perm' => 'در صفحه بازشده، نصب از این برنامه را مجاز کنید؛ بعد برگردید و دوباره «دانلود و نصب» را بزنید.', 'check' => 'در حال بررسی', 'dl' => 'در حال دانلود: ${fa(p)}٪',
-      'err' => x['m'] == 'cancel' ? 'نصب را لغو کردید.' : 'انجام نشد: ${ltr('${x['m']}')}', 'new' => 'نسخه ${fa(x['v'])} آماده است (${ltr(x['mb'] ?? '')}).', _ => 'با اینترنت، نسخه جدید را بررسی و همین‌جا نصب کنید.',
+      'perm' => 'در صفحه بازشده، نصب از این برنامه را مجاز کنید؛ بعد که برگردید، نصب ادامه پیدا می‌کند.', 'check' => 'در حال بررسی', 'inst' => 'در حال آماده کردن نصب', 'dl' => 'در حال دانلود: ${fa(p)}٪',
+      'err' => x['m'] == 'cancel' ? 'نصب را لغو کردید.' : x['m'] == 'perm' ? 'اجازه نصب از این برنامه داده نشد.' : 'انجام نشد: ${ltr('${x['m']}')}', 'ready' => 'نسخه ${fa(x['v'])} دانلود شده و آماده نصب است (${ltr(x['mb'] ?? '')}).', _ => 'نسخه جدید هر بار که برنامه باز می‌شود خودکار بررسی و دانلود می‌شود.',
     };
     return Pg('درباره برنامه', children: [
       Box(color: steel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -221,8 +221,8 @@ class About extends StatelessWidget {
       const Head('به‌روزرسانی از GitHub'),
       Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Semantics(liveRegion: true, child: T(say)), if (busy) Padding(padding: const EdgeInsets.only(top: 10), child: s == 'dl' ? Bar(p / 100) : LinearProgressIndicator(color: vest, backgroundColor: Pal.of(context).soft)),
-        if (s == 'new' && '${x['notes'] ?? ''}'.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Body([for (final l in '${x['notes']}'.split('\n')) if (l.trim().isNotEmpty) l])),
-        if (app.android && !busy) Padding(padding: const EdgeInsets.only(top: 14), child: app.got ? FilledButton(onPressed: app.install, child: const Text('دانلود و نصب')) : FilledButton(onPressed: app.check, child: const Text('بررسی نسخه جدید'))),
+        if (s == 'ready' && '${x['notes'] ?? ''}'.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Body([for (final l in '${x['notes']}'.split('\n')) if (l.trim().isNotEmpty) l])),
+        if (app.android && !busy) Padding(padding: const EdgeInsets.only(top: 14), child: app.got != null ? FilledButton(onPressed: app.install, child: const Text('نصب')) : FilledButton(onPressed: app.check, child: const Text('بررسی نسخه جدید'))),
         if (app.android) Padding(padding: const EdgeInsets.only(top: 8), child: Soft('صفحه GitHub در مرورگر', onTap: app.web)),
       ])),
       const Head('محتوا'),
