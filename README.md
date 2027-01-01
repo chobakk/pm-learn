@@ -7,3 +7,5 @@ Android app for learning project controls (Persian): lessons, flashcards, quizze
 **Update:** in the app, open "درباره" (About) and tap "بررسی نسخه جدید". The app reads `latest.json` in this repository.
 
 Works on Android 7 and newer. The app works offline; it uses the internet only to check for updates.
+
+**Source:** the Flutter source is in [`app/`](app/), with the build steps in its README. Installed apps read `latest.json` and the APK files from the top folder of branch `main`, so keep them there.
