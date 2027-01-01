@@ -64,6 +64,7 @@ void main() {
       await page(const Files(), 'files'); await page(const Settings(), 'settings');
       app.android = true; app.version = '2.0.0'; app.onUp({'s': 'ready', 'v': '2.1.0', 'mb': '14.2 MB', 'notes': 'خط اول\nخط دوم'});
       await page(const About(), 'about', [0, 500]);
+      await page(const Must(), 'must'); await page(const FeedbackPage(), 'feedback');
       app.android = false;
     });
   }

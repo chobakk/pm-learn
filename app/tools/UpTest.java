@@ -23,6 +23,11 @@ public class UpTest {
     public static void main(String[] a) throws Exception {
         ok(Net.newer("1.10.0", "1.9") && Net.newer("2.0.1", "2.0") && !Net.newer("2.0.0", "2.0.0") && !Net.newer("1.9.9", "2"), "newer");
 
+        ok(Net.device("windows", " 4C4C4544-0042-3510-8056-b4c04f4d3132").equals("51b9b45bad1766ecfda704a6d084377a580f02fc1daf128109fff6f26271592c"), "device 1");
+        ok(Net.device("android", "9774d56d682e549c").equals("ab3bab36fedf3e99585057a189e0421cc0725530d45b9f6a5128e2764453f1e5"), "device 2");
+        String st = Net.stack(new IllegalStateException("secret", new IOException("/data/x")));
+        ok(st.startsWith("at com.chobakk.pmlearn.UpTest.main(") && st.contains("Caused by: java.io.IOException\n") && !st.contains("secret") && !st.contains("/data"), "stack");
+
         new Random(1).nextBytes(data);
         HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         s.createContext("/a.apk", x -> {

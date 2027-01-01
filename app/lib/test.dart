@@ -3,10 +3,12 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'learn.dart';
 import 'logic.dart';
+import 'report.dart';
 import 'store.dart';
 import 'ui.dart';
 
@@ -152,8 +154,8 @@ class Result extends StatelessWidget {
   }
 }
 
-Future<bool> sure(BuildContext context, String t, String s, String yes, {bool bad = false}) async => await showDialog<bool>(context: context, builder: (c) { final p = Pal.of(c); return AlertDialog(backgroundColor: p.card, title: Text(t, style: Theme.of(c).textTheme.titleLarge), content: Text(s), actions: [
-  Row(children: [Expanded(child: Soft('انصراف', onTap: () => Navigator.pop(c, false))), const SizedBox(width: 8), Expanded(child: bad ? Soft(yes, color: p.badb, ink: p.bad, onTap: () => Navigator.pop(c, true)) : FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes, textAlign: TextAlign.center)))]),
+Future<bool> sure(BuildContext context, String t, String s, String yes, {bool bad = false, bool ask = true}) async => await showDialog<bool>(context: context, builder: (c) { final p = Pal.of(c); return AlertDialog(backgroundColor: p.card, scrollable: true, title: Text(t, style: Theme.of(c).textTheme.titleLarge), content: Text(s), actions: [
+  Row(children: [if (ask) ...[Expanded(child: Soft('انصراف', onTap: () => Navigator.pop(c, false))), const SizedBox(width: 8)], Expanded(child: bad ? Soft(yes, color: p.badb, ink: p.bad, onTap: () => Navigator.pop(c, true)) : FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes, textAlign: TextAlign.center)))]),
 ]); }) ?? false;
 
 /* ---------- number drills ---------- */
@@ -204,34 +206,103 @@ class Settings extends StatelessWidget {
   }
 }
 
-class About extends StatelessWidget {
-  const About({super.key});
-  @override Widget build(BuildContext context) => ListenableBuilder(listenable: app, builder: (_, _) {
+/// The state of the update and its button, on the page About and on the page of a forced update.
+class Updates extends StatelessWidget {
+  final String go;
+  const Updates({super.key, this.go = 'بررسی نسخه جدید'});
+  @override Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([app, report]), builder: (_, _) {
     final x = app.up, s = x['s'], busy = s == 'dl' || s == 'check' || s == 'inst', p = ((x['p'] ?? 0) as num).toInt();
     final say = switch (s) {
       'last' => 'همین نسخه، آخرین نسخه است.', 'none' => 'هنوز نسخه‌ای در GitHub نیست یا مخزن عمومی نشده است.', 'wait' => 'اندروید برای نصب از شما تأیید می‌خواهد.',
       'perm' => 'در صفحه بازشده، نصب از این برنامه را مجاز کنید؛ بعد که برگردید، نصب ادامه پیدا می‌کند.', 'check' => 'در حال بررسی', 'inst' => 'در حال آماده کردن نصب', 'dl' => 'در حال دانلود: ${fa(p)}٪',
       'err' => x['m'] == 'cancel' ? 'نصب را لغو کردید.' : x['m'] == 'perm' ? 'اجازه نصب از این برنامه داده نشد.' : 'انجام نشد: ${ltr('${x['m']}')}', 'ready' => 'نسخه ${fa(x['v'])} دانلود شده و آماده نصب است (${ltr(x['mb'] ?? '')}).', _ => 'نسخه جدید هر بار که برنامه باز می‌شود خودکار بررسی و دانلود می‌شود.',
     };
+    return Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(liveRegion: true, child: T(say)), if (busy) Padding(padding: const EdgeInsets.only(top: 10), child: s == 'dl' ? Bar(p / 100) : LinearProgressIndicator(color: vest, backgroundColor: Pal.of(context).soft)),
+        if (app.got != null && report.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(report.message)),
+        if (s == 'ready' && '${x['notes'] ?? ''}'.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Body([for (final l in '${x['notes']}'.split('\n')) if (l.trim().isNotEmpty) l])),
+        if (app.android && !busy) Padding(padding: const EdgeInsets.only(top: 14), child: app.got != null ? FilledButton(onPressed: app.install, child: const Text('نصب')) : FilledButton(onPressed: app.check, child: Text(go))),
+        if (app.android) Padding(padding: const EdgeInsets.only(top: 8), child: Soft('صفحه GitHub در مرورگر', onTap: app.web)),
+    ]));
+  });
+}
+
+class About extends StatelessWidget {
+  const About({super.key});
+  @override Widget build(BuildContext context) => ListenableBuilder(listenable: app, builder: (_, _) {
     return Pg('درباره برنامه', children: [
       Box(color: steel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('یادگیری کنترل پروژه', style: TextStyle(color: onSteel, fontSize: 21, fontWeight: FontWeight.w900)), Text(app.android ? 'نسخه ${fa(app.version)}' : 'نسخه آزمایشی', style: const TextStyle(color: dimSteel)), const SizedBox(height: 14),
         Wrap(spacing: 28, runSpacing: 10, children: [for (final (n, t) in [(app.les.length, 'درس'), (app.cards.length, 'فلش‌کارت'), (app.qs.length, 'سؤال'), (app.wbs.rows.fold(0, (a, r) => a + r.length), 'ردیف فعالیت')]) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(fa(n), style: const TextStyle(color: onSteel, fontSize: 26, height: 1.4, fontWeight: FontWeight.w900)), Text(t, style: const TextStyle(color: dimSteel, fontSize: 14))])]),
       ])),
       const Head('به‌روزرسانی از GitHub'),
-      Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Semantics(liveRegion: true, child: T(say)), if (busy) Padding(padding: const EdgeInsets.only(top: 10), child: s == 'dl' ? Bar(p / 100) : LinearProgressIndicator(color: vest, backgroundColor: Pal.of(context).soft)),
-        if (s == 'ready' && '${x['notes'] ?? ''}'.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Body([for (final l in '${x['notes']}'.split('\n')) if (l.trim().isNotEmpty) l])),
-        if (app.android && !busy) Padding(padding: const EdgeInsets.only(top: 14), child: app.got != null ? FilledButton(onPressed: app.install, child: const Text('نصب')) : FilledButton(onPressed: app.check, child: const Text('بررسی نسخه جدید'))),
-        if (app.android) Padding(padding: const EdgeInsets.only(top: 8), child: Soft('صفحه GitHub در مرورگر', onTap: app.web)),
-      ])),
+      const Updates(),
       const Head('محتوا'),
       const Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         T('27 درس اول، سؤال‌های آزمون ارزیابی کارشناسان واحد برنامه‌ریزی و کنترل پروژه است. درس‌های بعد، فایل PMS فاز 2-2، مهارت‌های مدیر پروژه و فعالیت‌های هر دیسیپلین را پوشش می‌دهد.'), SizedBox(height: 8),
         T('وزن‌های بخش دیسیپلین‌ها از گزارش روزانه 25 Dec 2026 و فایل‌های FPS، IGC و MSA است. نرخ‌ها و مثال‌های دیگر آموزشی است. قرارداد و پروسیجر مصوب پروژه همیشه مقدم است.'), SizedBox(height: 8),
-        Mut('برنامه بدون اینترنت کار می‌کند؛ اینترنت فقط برای به‌روزرسانی است. پیشرفت شما روی همین گوشی می‌ماند. قلم Vazirmatn با مجوز OFL.'),
+        Mut('برنامه بدون اینترنت کار می‌کند؛ اینترنت برای به‌روزرسانی و گزارش زیر است. پیشرفت شما روی همین گوشی می‌ماند. قلم Vazirmatn با مجوز OFL.'),
       ])),
+      const Head('گزارش به سازنده'),
+      const Box(child: T('این برنامه نام دستگاه، یک کد دستگاه، نسخه برنامه و زمان آخرین استفاده را برای سازنده می‌فرستد. اگر برنامه از کار بیفتد، یک گزارش فنی خطا هم ارسال می‌شود. اطلاعات خود شما ارسال نمی‌شود.')),
+      if (report.live) Soft('ارسال بازخورد', onTap: () => go(context, const FeedbackPage())),
       TextButton(onPressed: () => showLicensePage(context: context), child: Text('مجوزهای نرم‌افزاری', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 14, color: Pal.of(context).mut))),
     ]);
   });
+}
+
+/* ---------- what the developer's manager app can ask for ---------- */
+/// The update that the developer requires. It lets the user go on when the update cannot be downloaded or installed.
+class Must extends StatefulWidget {
+  const Must({super.key});
+  @override State<Must> createState() => _MustState();
+}
+class _MustState extends State<Must> {
+  bool free = false;
+  late final Timer slow;
+  @override void initState() { super.initState(); slow = Timer(const Duration(seconds: 30), () { if (app.got == null) setState(() => free = true); }); app.addListener(_up); report.addListener(_gone); }
+  @override void dispose() { slow.cancel(); app.removeListener(_up); report.removeListener(_gone); super.dispose(); }
+  void _up() { final s = app.up['s']; if (s == 'last' || s == 'none' || s == 'err' && app.up['m'] != 'cancel') setState(() => free = true); }
+  void _gone() { if (!report.required) _close(); }
+  void _close() { if (mounted && ModalRoute.of(context)!.isCurrent) Navigator.pop(context); }
+  @override Widget build(BuildContext context) => PopScope(canPop: false, onPopInvokedWithResult: (did, _) { if (!did) SystemNavigator.pop(); }, child: Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(16, 32, 16, 32), children: [
+    Semantics(header: true, child: Text('به‌روزرسانی لازم است', style: Theme.of(context).textTheme.titleLarge)), const SizedBox(height: 8),
+    const Text('برای ادامه کار، نسخه جدید برنامه را نصب کنید. پیشرفت شما حفظ می‌شود.'), if (app.got == null && report.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(report.message)), const SizedBox(height: 16),
+    const Updates(go: 'به‌روزرسانی'),
+    if (free) Soft('فعلاً ادامه می‌دهم', onTap: () { report.skip = true; _close(); }),
+  ]))));
+}
+
+class Blocked extends StatelessWidget {
+  const Blocked({super.key});
+  @override Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(32), child: Column(children: [
+    Icon(Icons.block, size: 56, color: Pal.of(context).bad), const SizedBox(height: 16),
+    Text('این دستگاه توسط سازنده مسدود شده است.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 8),
+    Mut('کد دستگاه: ${ltr(report.device.substring(0, 8))}'),
+  ])))));
+}
+
+class FeedbackPage extends StatefulWidget {
+  const FeedbackPage({super.key});
+  @override State<FeedbackPage> createState() => _FeedbackState();
+}
+class _FeedbackState extends State<FeedbackPage> {
+  late final text = TextEditingController(text: report.draft[0]), contact = TextEditingController(text: report.draft[1]);
+  bool busy = false;
+  @override void dispose() { if (!busy) report.draft = [text.text, contact.text]; text.dispose(); contact.dispose(); super.dispose(); }      // what was not sent is still here next time
+  Future<void> send() async {
+    setState(() => busy = true);
+    final ok = await report.feedback(text.text, contact.text);
+    if (!mounted) return;
+    await sure(context, ok ? 'ارسال شد' : 'وقتی آنلاین شوید ارسال می‌شود', ok ? 'از بازخورد شما ممنونیم.' : 'بازخورد شما روی گوشی نگه داشته شد.', 'بستن', ask: false);
+    if (mounted) Navigator.pop(context);
+  }
+  @override Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    Widget field(TextEditingController c, String say, int lines, int max) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: c, enabled: !busy, minLines: lines, maxLines: lines + 6, maxLength: max, onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(labelText: say, alignLabelWithHint: true, filled: true, fillColor: p.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))));
+    return Pg('ارسال بازخورد', bottom: FilledButton(onPressed: busy || text.text.trim().isEmpty ? null : send, child: Text(busy ? 'در حال ارسال' : 'ارسال')), children: [
+      const SizedBox(height: 8), field(text, 'بازخورد شما', 5, 4000), field(contact, 'راه تماس با شما (اختیاری)', 1, 200),
+    ]);
+  }
 }

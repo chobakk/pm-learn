@@ -3,6 +3,7 @@ package com.chobakk.pmlearn;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -11,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -26,18 +28,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Runs the Flutter app and gives it the saved progress and the updates (lib/store.dart, channel "pm"). Here the internet is used only by Look, the self-update from the GitHub repository. */
+/** Runs the Flutter app and gives it the saved progress and the updates (lib/store.dart, channel "pm"). Here the internet is used only by Look, the self-update from the GitHub repository. The reports to the developer are sent by lib/report.dart; what they say about the phone is in report(). */
 public class Main extends FlutterActivity {      // the name and the storage below are those of version 1.1.0: home screen icons and progress stay
     static final String REPO = "chobakk/pm-learn", RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
     static final AtomicBoolean installing = new AtomicBoolean();      // one install at a time, also across activity instances
     // Main is exported: only the system installer knows this random action, so no other app can fake its answer
     static final String INSTALL = "com.chobakk.pmlearn.INSTALLED." + UUID.randomUUID();
     private static volatile Main cur;      // gets the answers: a download goes on when Android replaces the activity
-    private static volatile boolean asked, perm;      // asked to install since the app was opened; the page for the install permission is open
+    private static volatile boolean asked, perm, catching;      // asked to install since the app was opened; the page for the install permission is open; Java crashes are kept
     private MethodChannel ch;
     private volatile boolean shown;
 
@@ -59,11 +63,37 @@ public class Main extends FlutterActivity {      // the name and the storage bel
                 case "check": Look.start(getApplicationContext(), (Boolean) c.arguments); break;
                 case "asked": asked = true; break;
                 case "install": install(); break;
+                case "report": r.success(report(getApplicationContext())); return;      // only called when the app has an address to report to
+                // a Java crash now stands in this text too
+                case "keep": getSharedPreferences("report", MODE_PRIVATE).edit().putString("s", (String) c.arguments).remove("crash").apply(); break;
                 case "web": web(); break;
                 default: r.notImplemented(); return;
             }
             r.success(null);
         });
+    }
+
+    /** The phone as the reports describe it, and what the reports have saved. From now on a crash in Java is kept for the next start. */
+    private static Map<String, String> report(Context x) {
+        SharedPreferences p = x.getSharedPreferences("report", MODE_PRIVATE);
+        String raw = Settings.Secure.getString(x.getContentResolver(), Settings.Secure.ANDROID_ID), kind = "android";
+        if (raw == null || raw.trim().isEmpty()) {
+            kind = "random";
+            raw = p.getString("id", null);
+            if (raw == null) p.edit().putString("id", raw = UUID.randomUUID().toString()).apply();
+        }
+        if (!catching) {
+            catching = true;
+            Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+                try { p.edit().putString("crash", new JSONObject().put("error", e.getClass().getName()).put("stack", Net.stack(e)).toString()).commit(); } catch (Throwable again) { /* the crash itself matters more */ }
+                if (old != null) old.uncaughtException(t, e);
+            });
+        }
+        Map<String, String> m = new HashMap<>();
+        m.put("device", Net.device(kind, raw)); m.put("name", Build.MANUFACTURER + " " + Build.MODEL); m.put("os", "Android " + Build.VERSION.RELEASE); m.put("version", version(x));
+        m.put("s", p.getString("s", "")); m.put("crash", p.getString("crash", ""));
+        return m;
     }
 
     static String version(Context x) {
