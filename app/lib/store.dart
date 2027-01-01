@@ -103,6 +103,8 @@ class App extends ChangeNotifier {
   List<Qz> get wrongQs => [for (final x in qs) if (wrong[x.z[0]] != null) x];
   void note(Map q, bool ok) => ok ? wrong.remove(q['q']) : wrong[q['q']] = 1;
 
+  /// The clock of the exam runs on when its page is closed.
+  bool get examRuns => s['exam'] != null && s['exam']['end'] > DateTime.now().millisecondsSinceEpoch;
   void startExam() {
     s['exam'] = {'qs': [for (final (i, a) in areas.indexed) ...shuffled(qs.where((x) => a.s.contains(x.l.sec))).take(a.n).map((x) => x.make(i))], 'ans': List<int?>.filled(areas.fold(0, (s, a) => s + a.n), null), 'i': 0,
       'end': DateTime.now().millisecondsSinceEpoch + 3600000};
@@ -119,15 +121,21 @@ class App extends ChangeNotifier {
   }
   void reset() { final f = _fresh(); for (final k in ['read', 'cards', 'wrong', 'exams', 'exam']) { s[k] = f[k]; } save(); }
 
-  /* updates: every answer of Main.java is {s: state, ...}; got = the file is known and can be installed */
+  /* updates: every answer of Main.java is {s: state, ...}; got = the answer about the downloaded file, when it can be installed */
   Map up = {};
-  bool got = false;
+  Map? got;
+  bool ask = false;      // the question to install waits for a calm moment (Shell)
   void onUp(Map x) {
-    got = x['s'] == 'new' || got && x['s'] != 'last' && (x['s'] != 'err' || x['m'] == 'cancel');      // after an error the file must be looked up again
-    up = x;
+    final s = x['s'];
+    if (s == 'ready') { got = x; ask = x['ask'] == true; }
+    else if (s == 'last' || s == 'none' || s == 'err' && x['m'] != 'cancel' && x['m'] != 'perm') { got = null; ask = false; }      // the file must be looked up again
+    if (!(x['quiet'] == true && up['s'] == 'err')) up = x;      // an automatic check does not wipe an error that the user has not read yet
     notifyListeners();
   }
-  void check() { onUp({'s': 'check'}); _ch.invokeMethod('check'); }
-  void install() { onUp({'s': 'dl', 'p': 0}); _ch.invokeMethod('install'); }
+  /// At every open and every return to the app: checks and downloads without a word, and answers only when the file is ready.
+  void look() { if (android) _ch.invokeMethod('check', false); }
+  void check() { onUp({'s': 'check'}); _ch.invokeMethod('check', true); }
+  void asked() { ask = false; _ch.invokeMethod('asked'); }
+  void install() { ask = false; onUp({'s': 'inst'}); _ch.invokeMethod('install'); }
   void web() => _ch.invokeMethod('web');
 }

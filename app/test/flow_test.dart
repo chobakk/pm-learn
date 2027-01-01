@@ -122,19 +122,40 @@ void main() {
     expect(find.textContaining('چیزی پیدا نشد'), findsOneWidget);
   });
 
+  Future<void> up(WidgetTester t, Map x) async { await t.binding.defaultBinaryMessenger.handlePlatformMessage('pm', const StandardMethodCodec().encodeMethodCall(MethodCall('up', jsonEncode(x))), (_) {}); await t.pump(); await t.pump(const Duration(seconds: 1)); }
+  const ready = {'s': 'ready', 'v': '2.1.0', 'mb': '20.1 MB', 'notes': 'یک\nدو', 'ask': true};
+
   testWidgets('update states', (t) async {
     await start(t);
     await tap(t, find.byTooltip('درباره برنامه و به‌روزرسانی'));
-    Future<void> up(Map x) async { await t.binding.defaultBinaryMessenger.handlePlatformMessage('pm', const StandardMethodCodec().encodeMethodCall(MethodCall('up', jsonEncode(x))), (_) {}); await t.pump(); await t.pump(const Duration(seconds: 1)); }
     await t.tap(find.text('بررسی نسخه جدید')); await t.pump();
-    expect(sent.last.method, 'check');
-    await up({'s': 'new', 'v': '2.1.0', 'mb': '20.1 MB', 'notes': 'یک\nدو'});
-    await t.tap(find.text('دانلود و نصب')); await t.pump();
+    expect((sent.last.method, sent.last.arguments), ('check', true));
+    await up(t, {'s': 'dl', 'p': 40}); expect(find.textContaining('۴۰٪'), findsOneWidget);
+    await up(t, ready);
+    await t.tap(find.text('نصب')); await t.pump();
     expect(sent.last.method, 'install');
-    await up({'s': 'dl', 'p': 40}); expect(find.textContaining('۴۰٪'), findsOneWidget);
-    await up({'s': 'err', 'm': 'cancel'}); expect(find.text('دانلود و نصب'), findsOneWidget);
-    await up({'s': 'err', 'm': 'GitHub 404'}); expect(find.text('بررسی نسخه جدید'), findsOneWidget);
-    await up({'s': 'last', 'v': '2.0.0'}); expect(find.text('دانلود و نصب'), findsNothing);
+    await up(t, {'s': 'err', 'm': 'cancel'}); expect(find.text('نصب'), findsOneWidget);
+    await up(t, {'s': 'err', 'm': 'no space'}); expect(find.text('بررسی نسخه جدید'), findsOneWidget);
+    await up(t, {...ready, 'ask': false, 'quiet': true}); expect(find.textContaining('no space'), findsOneWidget); expect(find.text('نصب'), findsOneWidget);
+    await up(t, {'s': 'last', 'v': '2.0.0'}); expect(find.text('نصب'), findsNothing);
+  });
+
+  testWidgets('update: checked at every open and return, asked once and only in a calm moment', (t) async {
+    await start(t); opened();
+    int n(String m) => sent.where((c) => c.method == m).length;
+    Future<void> away() async { for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) { t.binding.handleAppLifecycleStateChanged(s); } await t.pumpAndSettle(); }
+    expect((n('check'), sent.last.arguments), (1, false));
+    await away(); expect(n('check'), 2);
+    final question = find.text('نسخه ۲.۱.۰ آماده نصب است');
+    await tap(t, find.text('آزمون')); await tap(t, find.text('۱۰ سؤال تصادفی'));
+    await up(t, {...ready, 'quiet': true}); expect(question, findsNothing);
+    app.startExam(); await t.binding.handlePopRoute(); await t.pumpAndSettle(); expect(question, findsNothing);      // the clock of the exam still runs
+    app.s['exam'] = null; await t.tap(find.text('تمرین')); await t.pumpAndSettle(); expect(question, findsNothing);
+    await t.tap(find.text('درس‌ها')); await t.pumpAndSettle(); expect(question, findsOneWidget); expect(n('asked'), 1);
+    await tap(t, find.text('انصراف'));
+    await away(); await up(t, {...ready, 'ask': false, 'quiet': true}); await t.pumpAndSettle(); expect(question, findsNothing);
+    await up(t, ready); await t.pumpAndSettle(); await t.tap(find.text('نصب')); await t.pump(); await t.pump(const Duration(seconds: 1));      // the next launch
+    expect(n('install'), 1); expect(find.byType(About), findsOneWidget);
   });
 
   testWidgets('settings: theme, size and reset with a question', (t) async {
